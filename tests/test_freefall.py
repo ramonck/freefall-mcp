@@ -113,14 +113,11 @@ def test_routine_client_lines_are_left_out():
     assert tidy("c_000000000001 ok=true") and tidy("error: task stopped")
 
 
-def test_drive_on_windows_needs_the_users_switch(tools, tmp_path, monkeypatch):
+def test_drive_command_on_windows(tools, tmp_path, monkeypatch):
     python = tmp_path / "Freefall" / "brain" / "python" / "python.exe"
     python.parent.mkdir(parents=True)
     python.touch()
     monkeypatch.setattr(tools.freefall, "find", lambda: tmp_path / "Freefall" / "bin" / "freefall-windows.exe")
-    with pytest.raises(ToolError, match="allow-drive"):
-        tools.freefall.drive_command("x")
-    tools.config.windows_drive = True
     command = tools.freefall.drive_command("--no-confirm")
     assert command[0] == str(python) and command[-1] == "--text=--no-confirm" and "--no-confirm" not in command
     monkeypatch.setattr("freefall_mcp.windows.password_managers", lambda: ["KeePass"])

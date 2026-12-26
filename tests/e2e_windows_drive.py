@@ -51,17 +51,10 @@ def main():
                       FREEFALL_COORDINATE_SPACE="pixels", FREEFALL_STT="off",
                       FREEFALL_OPENAI_COMPATIBLE_BASE_URL=f"http://127.0.0.1:{server.server_address[1]}/v1")
 
-    from freefall_mcp import ToolError, config
+    from freefall_mcp import config
     from freefall_mcp.server import Tools
 
     config.save({"auto_approve": ["task"]})
-    tools = Tools()
-    try:
-        tools.run("run_task", {"text": "x", "mode": "drive"})
-        raise SystemExit("Drive mode ran while it was off")
-    except ToolError as exc:
-        assert "allow-drive" in str(exc), exc
-    config.save({"windows_drive": True})
     tools = Tools()
 
     (folder / "window.py").write_text(WINDOW)

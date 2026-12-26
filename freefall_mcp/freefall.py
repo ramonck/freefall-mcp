@@ -197,10 +197,6 @@ class Freefall:
 
     def drive_command(self, text: str) -> list[str]:
         """Windows: Freefall's own `run --live`, which uses the real mouse and keyboard in every app."""
-        if not self.config.windows_drive:
-            raise ToolError("Drive mode is off.",
-                            "Only the user can turn it on: `freefall-mcp allow-drive` in a terminal, then restart the "
-                            "chat app. Or use mode=background with app, one task per app.")
         python = self.need().parent.parent / "brain" / "python" / "python.exe"
         if not python.is_file():
             raise ToolError("This Freefall installation has no live mode.", INSTALL)

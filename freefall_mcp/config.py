@@ -30,7 +30,6 @@ class Config:
     pass_env: list[str] = field(default_factory=list)
     approval_timeout: int = 90
     max_output: int = 4000
-    windows_drive: bool = False
     freefall_path: str = ""
     freefall_port: int = 8765
     problem: str = ""
