@@ -1,46 +1,125 @@
-# Freefall MCP for Llama Chat on Windows
+# Freefall MCP
 
-Connect local Qwen in Llama Chat to two Windows tools:
+[Português](README.pt-BR.md)
 
-- `freefall_open_page` opens an HTTP(S) page in the default browser after you confirm the URL.
-- `freefall_preview_task` asks Freefall to inspect a window, explain what to do, or preview a task in Guide or Dry-run mode. The preview requests capture consent and uses local Qwen. It does not post clicks or keystrokes.
+Lets an AI chat use your computer, and [Freefall](https://github.com/walidboulanouar/freefall), the screen agent, on **Windows, macOS and Linux**. You approve what it does in a dialog on your own screen.
 
-This community connector uses Freefall's installed Windows client for previews and Windows' default browser handler for links.
+## Install
 
-## Requirements
-
-- Windows with Freefall installed and its bundled Python available.
-- A `llama` build with server-side stdio MCP support (`--mcp-servers-config`).
-- `Qwen/Qwen3-VL-2B-Instruct-GGUF:Q4_K_M` already downloaded in Llama.
-- The regular Llama server running on `127.0.0.1:9931` for Freefall to use during previews. The connector-enabled chat runs on `127.0.0.1:9932`.
-
-## Setup
-
-Open PowerShell in this folder. Generate the machine-specific MCP configuration and launch chat:
+**Windows** (PowerShell)
 
 ```powershell
-$python = Join-Path $env:ProgramFiles 'Freefall/brain/python/python.exe'
-$connector = (Resolve-Path './freefall_browser_mcp.py').Path
-$config = @{
-    mcpServers = @{
-        freefall = @{
-            command = $python
-            args = @('-I', '-B', $connector)
-            timeout_ms = 300000
-        }
-    }
-}
-$path = Join-Path (Get-Location) 'mcp.json'
-[IO.File]::WriteAllText($path, ($config | ConvertTo-Json -Depth 8), [Text.UTF8Encoding]::new($false))
-& $python -I -B ./start_freefall_browser_chat.py
+irm https://raw.githubusercontent.com/ramonck/freefall-mcp/main/install.ps1 | iex
 ```
 
-Keep both Llama servers bound to loopback. `mcp.json` contains local paths and is ignored by Git.
+**macOS and Linux** (Terminal)
 
-## Examples
+```bash
+curl -fsSL https://raw.githubusercontent.com/ramonck/freefall-mcp/main/install.sh | sh
+```
 
-- Attach an image, then ask: “Read the URL in this image and open that exact page with Freefall.” Confirm the URL shown in the Windows dialog.
-- With Notepad open, ask: “Use Freefall to preview how to add a heading to my `notepad` document.”
-- Ask: “Use Freefall Guide mode to explain how to find the print settings in `excel`.”
+The installer adds [uv](https://docs.astral.sh/uv/) if you do not have it, then the `freefall-mcp` command. It needs no administrator rights. On Linux, also install `zenity` (or `kdialog`) for the approval dialogs.
 
-The launcher reuses its chat server if it is already running. Startup diagnostics are written locally to `llama-chat.log`.
+Then open a new terminal and connect your chat app:
+
+```bash
+freefall-mcp setup claude-code      # or: claude-desktop, cursor, codex, vscode
+freefall-mcp setup                  # shows the entry for any other MCP app
+```
+
+Commands and files work right away. For tasks on the screen, install the Freefall app too:
+
+```bash
+freefall-mcp install-freefall
+```
+
+## Update
+
+| What | Command |
+|---|---|
+| Freefall MCP | `freefall-mcp update` |
+| The Freefall app | `freefall-mcp install-freefall` |
+| Check everything | `freefall-mcp doctor` |
+| Remove Freefall MCP | `uv tool uninstall freefall-mcp` |
+
+On Windows, close the chat apps that use Freefall MCP before you update. Running the install command again also updates.
+
+## What the AI can do
+
+| Tool | What it does |
+|---|---|
+| `status` | System, shell, folders, Freefall state |
+| `run_command` | Any command in PowerShell, bash or zsh. Slow ones continue in the background |
+| `job`, `stop` | Read, search or stop a running job |
+| `find` | Search files by name and content through a local index |
+| `read`, `write` | Read text, images and folders; create and edit text files |
+| `open` | Open a web page, file, folder or app |
+| `run_task` | Give Freefall a task: `dry-run`, `guide`, `background` or `drive` |
+| `screen` | See Freefall's picture of the screen, or ask a question about it |
+| `act` | Send clicks, typing and shortcuts through Freefall's safety checks |
+
+What Freefall offers differs by system, because its Windows and Linux versions are previews:
+
+| | macOS app | Windows, Linux |
+|---|---|---|
+| `dry-run`, `guide` | yes | yes |
+| `background` | yes | yes, in one app (`app` is required) |
+| `drive` (real mouse) | yes, after you allow it in Freefall | no |
+| `screen` | any time | while a task runs |
+| `act` | any time | no; use `run_task` |
+
+## Safety
+
+- **You decide.** Every command, file change, app, page and task shows a dialog with exactly what will happen. "Deny" is the default, and no answer means no. Reading files and seeing the screen ask once per chat connection.
+- **Secrets stay out.** SSH keys, `.env` files, browser profiles, password managers and similar files are blocked for `read`, `find` and `write`. Commands do not receive environment variables that look like tokens or passwords.
+- **Limited folders.** `read`, `find` and `write` work in your home folder, including through links. Add one with `freefall-mcp allow-folder PATH`.
+- **Freefall keeps its own safety.** Its confirmations and Esc twice still apply.
+- **Local record.** Every decision is written to `~/.freefall-mcp/audit.jsonl`. Nothing is sent anywhere by this program.
+
+An approved command runs with your user's full rights, so it can do anything you can, including reading files that `read` blocks. Read the dialog before you allow it. What the tools return goes to the AI model of your chat.
+
+### Settings
+
+`~/.freefall-mcp/config.json` is yours to edit; the AI's file tools cannot open it. Restart the chat app after a change.
+
+```json
+{
+  "roots": ["~", "D:/Work"],
+  "allow_commands": ["git status"],
+  "auto_approve": ["read"],
+  "pass_env": ["GH_TOKEN"],
+  "approval_timeout": 90,
+  "max_output": 4000
+}
+```
+
+- `allow_commands`: exact commands that run without asking, in any allowed folder. `freefall-mcp allow "git status"` adds one.
+- `auto_approve`: kinds that never ask: `read`, `screen`, `write`, `command`, `open`, `task`, `act`. Adding `command` lets the AI run anything without asking.
+- `freefall_path`, `freefall_port`: only for an unusual Freefall installation.
+
+## How it saves tokens and time
+
+- Eleven tools with short descriptions, about 900 tokens in total.
+- Long output keeps its start and end; the rest stays in the job, searchable with `grep`. Colors, progress bars and repeated lines are removed.
+- The search index holds word positions, not copies of your files, and updates only what changed. It ignores accents and skips folders such as `node_modules`.
+- `screen` can answer a question instead of sending a picture, and does not resend an unchanged one.
+- Errors come with a `Fix:` line, and common argument mistakes are corrected, so small models recover by themselves.
+
+## Local chat with llama.cpp
+
+With `llama` on your PATH, `Qwen/Qwen3-VL-2B-Instruct-GGUF:Q4_K_M` downloaded and a Llama server on `127.0.0.1:9931` for Freefall:
+
+```bash
+freefall-mcp chat
+```
+
+It opens a chat on `127.0.0.1:9932` with these tools. The old `start_freefall_browser_chat.py` still works.
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+pytest
+```
+
+The tests run on Windows, macOS and Linux for every pull request.
