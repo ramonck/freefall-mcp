@@ -98,9 +98,11 @@ def main():
     # Deleting asks in our dialog, and the answer reaches Freefall.
     for key, allowed in (("N", False), ("Y", True)):
         script[:] = ["press shift+delete\n"]
-        threading.Thread(target=press_in_dialog, args=(key,), daemon=True).start()
+        presser = threading.Thread(target=press_in_dialog, args=(key,), daemon=True)
+        presser.start()
         out = tools.run("run_task", {"text": f"use shift delete, answer {key}", "mode": "drive"})[0].text
         print(f"--- delete, answer {key}\n" + out, flush=True)
+        presser.join(30)
         assert dialogs and all(dialogs) and ("DENIED" not in out) == allowed
         dialogs.clear()
 
