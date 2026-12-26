@@ -40,9 +40,45 @@ freefall-mcp install-freefall
 | Freefall MCP | `freefall-mcp update` |
 | App Freefall | `freefall-mcp install-freefall` |
 | Verificar tudo | `freefall-mcp doctor` |
-| Remover o Freefall MCP | `uv tool uninstall freefall-mcp` |
 
 No Windows, feche os apps de chat que usam o Freefall MCP antes de atualizar. Rodar de novo o comando de instalação também atualiza.
+
+## Desinstalar
+
+1. Feche o app de chat e remova a conexão:
+
+   | App de chat | Como |
+   |---|---|
+   | Claude Code | `claude mcp remove --scope user freefall-mcp` |
+   | Codex | `codex mcp remove freefall-mcp` |
+   | Claude Desktop, Cursor, VS Code | Apague a entrada `freefall-mcp` do arquivo de configuração MCP do app |
+
+   No Claude Desktop, o arquivo é `claude_desktop_config.json` (Settings > Developer > Edit Config). No Cursor, é `.cursor/mcp.json` na sua pasta pessoal. No VS Code, use "MCP: Open User Configuration" na paleta de comandos.
+
+2. Remova o programa e os dados dele (configurações, índice de busca e registro de decisões):
+
+   **Windows** (PowerShell)
+
+   ```powershell
+   uv tool uninstall freefall-mcp
+   Remove-Item -Recurse -Force "$HOME\.freefall-mcp"
+   ```
+
+   **macOS e Linux** (Terminal)
+
+   ```bash
+   uv tool uninstall freefall-mcp
+   rm -rf ~/.freefall-mcp
+   ```
+
+   Para guardar suas configurações, pule a segunda linha.
+
+3. O app Freefall é separado. Para remover também:
+   - **Windows:** Configurações > Aplicativos > Aplicativos instalados > Freefall > Desinstalar
+   - **macOS:** feche o Freefall e mova `Freefall.app` de Aplicativos para o Lixo
+   - **Linux:** `rm ~/.local/bin/freefall`
+
+O uv continua instalado, porque outros programas podem usá-lo.
 
 ## Segurança
 
