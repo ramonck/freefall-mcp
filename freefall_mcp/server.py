@@ -96,7 +96,7 @@ def fix_args(tool: str, args: dict) -> dict:
     _, props, need, _ = TOOLS[tool]
     out = {}
     for key, value in args.items():
-        if value is None:
+        if value is None or (key == "conversation_id" and key not in props):  # added by Llama Chat
             continue
         if key not in props:
             key = ALIASES.get(key, key)
