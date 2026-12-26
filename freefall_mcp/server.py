@@ -23,7 +23,7 @@ from .jobs import Jobs, safe_env, shell_command, shell_name
 from .opener import RUNS, open_app, open_path, validate_url
 from .paths import resolve
 from .text import visible
-from .windows import press_escape_twice
+from .windows import press_escape_twice, release_input
 
 INSTRUCTIONS = (
     "Use this computer and Freefall, its screen agent. Prefer find, read and run_command; use run_task only for "
@@ -390,7 +390,7 @@ class Tools:
                 return False
 
         job = self.jobs.start(command, Path.home(), self.freefall.drive_env(), seconds, explain_live, tidy_live,
-                              press_escape_twice, answer)
+                              press_escape_twice, release_input, answer)
         job.wait(45, call.cancelled)
         return job.report(self.config.max_output)
 

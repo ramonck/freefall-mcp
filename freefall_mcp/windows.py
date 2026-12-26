@@ -45,7 +45,10 @@ def password_managers() -> list[str]:
 
 
 def press_escape_twice(process) -> None:
-    """Freefall's own stop: it lets go of any key or mouse button it holds, then ends."""
+    """Freefall's own stop: it lets go of any key or mouse button it holds, then ends.
+
+    It finishes a `wait` first, so a long one outlasts this and the caller ends it by force.
+    """
     if sys.platform != "win32":
         return
     user32 = ctypes.WinDLL("user32")
@@ -53,9 +56,22 @@ def press_escape_twice(process) -> None:
         user32.keybd_event(0x1B, 1, 0, 0)
         user32.keybd_event(0x1B, 1, 2, 0)
         time.sleep(0.15)
-    end = time.monotonic() + 5
+    end = time.monotonic() + 3
     while process.poll() is None and time.monotonic() < end:
         time.sleep(0.05)
+
+
+def release_input() -> None:
+    """Let go of every key and mouse button that is still down after Freefall was ended by force."""
+    if sys.platform != "win32":
+        return
+    user32 = ctypes.WinDLL("user32")
+    for button, up in ((0x01, 0x04), (0x02, 0x10), (0x04, 0x40)):  # left, right, middle
+        if user32.GetAsyncKeyState(button) & 0x8000:
+            user32.mouse_event(up, 0, 0, 0, 0)
+    for key in range(0x08, 0xFF):
+        if user32.GetAsyncKeyState(key) & 0x8000:
+            user32.keybd_event(key, 0, 2, 0)
 
 
 def bring_to_front(title: str) -> None:
