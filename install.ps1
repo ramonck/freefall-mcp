@@ -12,8 +12,7 @@
 
     if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
         Write-Host 'Installing uv, which manages the program and its Python...'
-        $installer = Invoke-RestMethod 'https://astral.sh/uv/install.ps1'
-        & powershell -NoProfile -ExecutionPolicy Bypass -Command $installer
+        & powershell -NoProfile -ExecutionPolicy Bypass -Command 'irm https://astral.sh/uv/install.ps1 | iex'
         if (-not (Get-Command uv -ErrorAction SilentlyContinue)) { throw 'uv could not be installed.' }
     }
 
