@@ -1,4 +1,8 @@
 __pycache__/
 *.pyc
+*.egg-info/
+build/
+.venv/
+.pytest_cache/
 mcp.json
 llama-chat.log
