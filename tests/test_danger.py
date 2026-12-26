@@ -65,6 +65,11 @@ def question(step, reason):
     ("press return", "the focused element is unknown", "delete the old notes", "delete"),
     ("click 5 5", "risk 0.80 >= 0.5", "write a note", "unknown"),
     ("type [typed 3 chars: text]", 'the click brought "Notepad" (notepad.exe) forward; type into it?', "x", ""),
+    ("click 5 5", "no element table: this click may press Send, Submit or Pay", "answer the email", ""),
+    ("click 5 5", "no element table: this click may press Send, Submit or Pay", "buy a ticket", "pay"),
+    ("click 5 5", "This task will send a reply. Allow Freefall to do it?", "reply to Ana", ""),
+    ("press return", "sends again: a message was already sent in turn 2 of this task", "answer", ""),
+    ("press delete", "the focused element is unknown, where Delete may delete what is selected", "x", "delete"),
     ("press x", "some new reason", "write a note", "unknown"),
 ])
 def test_freefall_questions(step, reason, task, kind):

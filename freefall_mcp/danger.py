@@ -93,9 +93,10 @@ def in_command(command: str, folder: Path, written: set[Path] = frozenset(), win
 
 _CONFIRM = re.compile(r"^\[confirm\] (.*)  \((.*)\)\. Run it\? \[y/N\] $", re.S)
 # Freefall says what the step is, and it is neither deleting nor paying.
-_KNOWN = re.compile(r"sends: |the click brought .* forward; type into it\?$|quits or closes|opens Run or locks|multiline text presses|target is |"
+_KNOWN = re.compile(r"sends(?: again)?: |the click brought .* forward; type into it\?$|quits or closes|opens Run or locks|multiline text presses|target is |"
                     r"always asks: (?:credentials|signature)|the focused element is \w+.*Return may send", re.S)
-_UNSEEN = re.compile(r"(?:always asks: )?the (?:focused element|target) is unknown|the focused element is ")
+_UNSEEN = re.compile(r"no element table: |This task will |(?:always asks: )?the (?:(?:focused element|target) is unknown|"
+                     r"text (?:moves focus|presses Enter))|the focused element is ")
 
 
 def in_freefall_question(question: str, task: str) -> str:
@@ -104,11 +105,11 @@ def in_freefall_question(question: str, task: str) -> str:
     if not match:
         return "unknown"
     step, reason = match.groups()
+    if _UNSEEN.match(reason) and not in_text(re.sub(r"^no element table: .*", "", reason)):
+        # Freefall rated the step low risk but cannot name the button: the task tells.
+        return "pay" if "make a booking" in reason else in_text(task)
     if kind := in_text(f"{step} {reason}"):
         return kind
     if _KNOWN.match(reason):
         return ""
-    if _UNSEEN.match(reason):
-        # Freefall rated the step low risk but cannot name the button: the task tells.
-        return in_text(task)
     return "unknown"

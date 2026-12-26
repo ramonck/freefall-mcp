@@ -61,8 +61,7 @@ def press_escape_twice(process) -> None:
 def bring_to_front(title: str) -> None:
     """Give our next dialog the keyboard, so Y and N work without a mouse click.
 
-    Windows keeps new windows of background programs behind the current one.
-    Sharing input state with the front window's thread for a moment lifts that.
+    Windows lets only the program that got the last input take the front.
     """
     def find() -> None:
         from ctypes import wintypes
@@ -71,7 +70,7 @@ def bring_to_front(title: str) -> None:
         user32.FindWindowW.restype = user32.GetForegroundWindow.restype = wintypes.HWND
         for name in ("SetForegroundWindow", "GetWindowThreadProcessId"):
             getattr(user32, name).argtypes = [wintypes.HWND] + ([ctypes.c_void_p] if name[0] == "G" else [])
-        me, pid = ctypes.WinDLL("kernel32").GetCurrentThreadId(), wintypes.DWORD()
+        pid = wintypes.DWORD()
         for _ in range(40):
             time.sleep(0.05)
             window = user32.FindWindowW(None, title)
@@ -83,10 +82,9 @@ def bring_to_front(title: str) -> None:
             front = user32.GetForegroundWindow()
             if front == window:
                 return
-            other = user32.GetWindowThreadProcessId(front, None) if front else 0
-            joined = bool(other) and user32.AttachThreadInput(me, other, True)
+            # An unassigned key: no program reacts, but Windows now counts us as the one in use.
+            user32.keybd_event(0xE8, 0, 0, 0)
+            user32.keybd_event(0xE8, 0, 2, 0)
             user32.SetForegroundWindow(window)
-            if joined:
-                user32.AttachThreadInput(me, other, False)
 
     threading.Thread(target=find, daemon=True).start()
