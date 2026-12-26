@@ -109,7 +109,7 @@ def test_client_errors_are_explained():
 
 
 def test_routine_client_lines_are_left_out():
-    assert not tidy("session s_76d099 with freefall/0.2")
+    assert tidy("session s_76d099 with freefall/0.2") is None
     assert tidy("c_000000000001 ok=true") and tidy("error: task stopped")
 
 

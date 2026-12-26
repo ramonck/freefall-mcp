@@ -44,6 +44,26 @@ class Model(BaseHTTPRequestHandler):
         pass
 
 
+dialogs: list[bool] = []
+
+
+def press_in_dialog(key):
+    user32 = ctypes.windll.user32
+    for _ in range(400):
+        window = user32.FindWindowW(None, "Freefall MCP: confirm a step")
+        if window:
+            time.sleep(1)
+            user32.SetForegroundWindow(window)
+            time.sleep(0.3)
+            user32.keybd_event(ord(key), 0, 0, 0)
+            user32.keybd_event(ord(key), 0, 2, 0)
+            time.sleep(0.5)
+            dialogs.append(not user32.FindWindowW(None, "Freefall MCP: confirm a step"))
+            return
+        time.sleep(0.1)
+    dialogs.append(False)
+
+
 def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), Model)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -51,10 +71,8 @@ def main():
                       FREEFALL_COORDINATE_SPACE="pixels", FREEFALL_STT="off",
                       FREEFALL_OPENAI_COMPATIBLE_BASE_URL=f"http://127.0.0.1:{server.server_address[1]}/v1")
 
-    from freefall_mcp import config
-    from freefall_mcp.server import Tools
+        from freefall_mcp.server import Tools
 
-    config.save({"auto_approve": ["task"]})
     tools = Tools()
 
     (folder / "window.py").write_text(WINDOW)
@@ -62,16 +80,24 @@ def main():
                for name, x in (("one", 50), ("two", 450))]
     time.sleep(4)
 
-    # One task types in two different programs, then tries to close one.
+    # One task types in two different programs, then closes the second. Nothing asks.
     script[:] = ['click 150 170\ntype "first app"\n', 'click 550 170\ntype "second app"\n', "press alt+f4\n"]
     out = tools.run("run_task", {"text": "fill in both windows", "mode": "drive"})[0].text
     print("--- two apps\n" + out, flush=True)
+    print("--- raw output\n" + tools.jobs.get("j1")._log.read_text("utf-8", "replace"), flush=True)
     typed = [(folder / n).read_text() if (folder / n).exists() else None for n in ("one", "two")]
-    print("typed:", typed, "model calls:", len(seen), flush=True)
-    raw = tools.jobs.get("j1")._log.read_text("utf-8", "replace")
-    print("--- raw output\n" + raw, flush=True)
+    print("typed:", typed, flush=True)
     assert typed == ["first app", "second app"]
-    assert all(w.poll() is None for w in windows), "alt+f4 was not blocked"
+    time.sleep(1)
+    assert windows[0].poll() is None and windows[1].poll() is not None, "alt+f4 did not close the second window"
+
+    # Deleting asks in our dialog, and the answer reaches Freefall.
+    for key, allowed in (("N", False), ("Y", True)):
+        script[:] = ["click 150 170\npress shift+delete\n"]
+        threading.Thread(target=press_in_dialog, args=(key,), daemon=True).start()
+        out = tools.run("run_task", {"text": f"use shift delete, answer {key}", "mode": "drive"})[0].text
+        print(f"--- delete, answer {key}\n" + out, flush=True)
+        assert dialogs.pop() and ("DENIED" not in out) == allowed
 
     # Stopping lets go of a held key.
     script[:] = ["hold shift\nwait 10000\nwait 10000\n"]

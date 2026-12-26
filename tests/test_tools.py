@@ -247,12 +247,12 @@ def test_tool_list_stays_small():
 # Settings and setup --------------------------------------------------------------
 
 
-def test_broken_settings_fall_back_to_strict_defaults(home):
+def test_broken_settings_ask_about_everything(home):
     folder = config.private_dir()
-    for bad in ("{", '{"auto_approve": ["everything"]}', '{"auto_aprove": []}', '{"roots": "/"}', "[]"):
+    for bad in ("{", '{"ask": ["everything"]}', '{"aks": []}', '{"roots": "/"}', "[]"):
         (folder / "config.json").write_text(bad)
         loaded = config.load()
-        assert loaded.problem and loaded.auto_approve == [] and loaded.roots == ["~"]
+        assert loaded.problem and set(loaded.ask) == set(config.CATEGORIES) and loaded.roots == ["~"]
 
 
 def test_setup_keeps_other_servers(tmp_path):

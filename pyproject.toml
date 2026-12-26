@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "freefall-mcp"
-version = "1.0.0"
+version = "1.1.0"
 description = "Safe, token-efficient MCP access to your computer and to Freefall on Windows, macOS and Linux"
 readme = "README.md"
 requires-python = ">=3.11"

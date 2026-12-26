@@ -2,7 +2,7 @@ name: freefall on windows
 on:
   workflow_dispatch:
   pull_request:
-    paths: [freefall_mcp/freefall.py, freefall_mcp/windows.py, tests/e2e_windows_drive.py, .github/workflows/drive.yml]
+    paths: [freefall_mcp/*.py, tests/e2e_windows_drive.py, .github/workflows/drive.yml]
 permissions:
   contents: read
 jobs:

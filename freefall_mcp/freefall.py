@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 from . import ToolError, windows
-from .config import Config
+from .config import Config, private_dir
 
 MODES = ("dry-run", "guide", "background", "drive")
 ACTING = ("background", "drive")
@@ -46,9 +46,30 @@ _ROUTINE = re.compile(r"(?:brain python|note|brain listening|stop|hosted service
                       r"brain (?:not )?verified|Freefall is sharing |Starting the bundled brain")
 
 
-def tidy(line: str) -> bool:
-    """True for the lines of a task's output that tell the model something."""
-    return not _ROUTINE.match(line)
+def tidy(line: str) -> str | None:
+    """The line, or None when it tells the model nothing."""
+    return None if _ROUTINE.match(line) else line
+
+
+_LIVE_ROUTINE = re.compile(r"freefall \d|note: |provider=|capture: |input tap on|task: |turn \d+: |gate: |Per-action clocks|"
+                           r"#  command|-{20,}|\d+\.\d+ .*\d$|log: |$")
+
+
+def tidy_live(line: str) -> str | None:
+    line = re.sub(r"^\[ *\d+\.\d+\] *", "", line).strip()
+    return None if _LIVE_ROUTINE.match(line) else line
+
+
+def explain_live(output: str, code: int) -> str:
+    if "KILL SWITCH" in output:
+        return "\n[the user stopped the task]"
+    if "result: asked" in output:
+        return "\nFix: Freefall asked the user something; pass its question on."
+    if "result: max_turns" in output:
+        return "\nFix: The task is not finished. Check the screen, then start a task for the rest."
+    if "(not confirmed)" in output:
+        return "\nFix: The user did not allow that step. Do not retry it. Ask the user what they prefer."
+    return explain(output, code)
 
 
 def explain(output: str, code: int) -> str:
@@ -208,8 +229,9 @@ class Freefall:
 
     @staticmethod
     def drive_env() -> dict:
-        # With no terminal, Freefall reads every confirmation as "no": keep them on.
-        return {**os.environ, "FREEFALL_CONFIRMATIONS": "true", "PYTHONUTF8": "1", "PYTHONUNBUFFERED": "1"}
+        # Freefall must ask: its questions come to us, and we pass deletions and payments to the user.
+        return {**os.environ, "FREEFALL_CONFIRMATIONS": "true", "PYTHONUTF8": "1",
+                "FREEFALL_RUNS_DIR": str(private_dir() / "runs")}
 
     @staticmethod
     def model() -> str:

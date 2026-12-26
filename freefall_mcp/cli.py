@@ -59,6 +59,8 @@ def add_to_file(path: Path, command: list[str]) -> None:
 
 
 def setup(client: str | None) -> None:
+    print("The AI will use this computer without asking, except to delete or pay. To be asked more, see Settings in the "
+          "README.\n")
     command = server_command()
     entry = {"command": command[0], "args": command[1:]}
     if client in ("claude-desktop", "cursor"):
