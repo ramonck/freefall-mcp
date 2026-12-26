@@ -1,7 +1,9 @@
 """Small Windows helpers for Drive mode."""
 
 import ctypes
+import os
 import sys
+import threading
 import time
 from pathlib import PureWindowsPath
 
@@ -54,3 +56,37 @@ def press_escape_twice(process) -> None:
     end = time.monotonic() + 5
     while process.poll() is None and time.monotonic() < end:
         time.sleep(0.05)
+
+
+def bring_to_front(title: str) -> None:
+    """Give our next dialog the keyboard, so Y and N work without a mouse click.
+
+    Windows keeps new windows of background programs behind the current one.
+    Sharing input state with the front window's thread for a moment lifts that.
+    """
+    def find() -> None:
+        from ctypes import wintypes
+
+        user32 = ctypes.WinDLL("user32")
+        user32.FindWindowW.restype = user32.GetForegroundWindow.restype = wintypes.HWND
+        for name in ("SetForegroundWindow", "GetWindowThreadProcessId"):
+            getattr(user32, name).argtypes = [wintypes.HWND] + ([ctypes.c_void_p] if name[0] == "G" else [])
+        me, pid = ctypes.WinDLL("kernel32").GetCurrentThreadId(), wintypes.DWORD()
+        for _ in range(40):
+            time.sleep(0.05)
+            window = user32.FindWindowW(None, title)
+            if not window:
+                continue
+            user32.GetWindowThreadProcessId(window, ctypes.byref(pid))
+            if pid.value != os.getpid():
+                continue
+            front = user32.GetForegroundWindow()
+            if front == window:
+                return
+            other = user32.GetWindowThreadProcessId(front, None) if front else 0
+            joined = bool(other) and user32.AttachThreadInput(me, other, True)
+            user32.SetForegroundWindow(window)
+            if joined:
+                user32.AttachThreadInput(me, other, False)
+
+    threading.Thread(target=find, daemon=True).start()

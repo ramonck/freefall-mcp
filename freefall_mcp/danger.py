@@ -93,7 +93,7 @@ def in_command(command: str, folder: Path, written: set[Path] = frozenset(), win
 
 _CONFIRM = re.compile(r"^\[confirm\] (.*)  \((.*)\)\. Run it\? \[y/N\] $", re.S)
 # Freefall says what the step is, and it is neither deleting nor paying.
-_KNOWN = re.compile(r"sends: |quits or closes|opens Run or locks|multiline text presses|target is |"
+_KNOWN = re.compile(r"sends: |the click brought .* forward; type into it\?$|quits or closes|opens Run or locks|multiline text presses|target is |"
                     r"always asks: (?:credentials|signature)|the focused element is \w+.*Return may send", re.S)
 _UNSEEN = re.compile(r"(?:always asks: )?the (?:focused element|target) is unknown|the focused element is ")
 

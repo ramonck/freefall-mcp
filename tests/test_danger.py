@@ -64,6 +64,7 @@ def question(step, reason):
     ("type [typed 9 chars: text]", "the focused element is unknown", "write a note", ""),
     ("press return", "the focused element is unknown", "delete the old notes", "delete"),
     ("click 5 5", "risk 0.80 >= 0.5", "write a note", "unknown"),
+    ("type [typed 3 chars: text]", 'the click brought "Notepad" (notepad.exe) forward; type into it?', "x", ""),
     ("press x", "some new reason", "write a note", "unknown"),
 ])
 def test_freefall_questions(step, reason, task, kind):

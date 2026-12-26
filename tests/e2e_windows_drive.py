@@ -45,23 +45,27 @@ class Model(BaseHTTPRequestHandler):
 
 
 dialogs: list[bool] = []
+TITLE = "Freefall MCP: confirm a step"
 
 
 def press_in_dialog(key):
     user32 = ctypes.windll.user32
-    for _ in range(400):
-        window = user32.FindWindowW(None, "Freefall MCP: confirm a step")
+    for _ in range(200):
+        window = user32.FindWindowW(None, TITLE)
         if window:
-            time.sleep(1)
-            user32.SetForegroundWindow(window)
-            time.sleep(0.3)
+            time.sleep(1)  # the dialog must take the keyboard by itself
+            front = ctypes.create_unicode_buffer(200)
+            user32.GetWindowTextW(user32.GetForegroundWindow(), front, 200)
+            print("in front of the dialog:", front.value, flush=True)
             user32.keybd_event(ord(key), 0, 0, 0)
             user32.keybd_event(ord(key), 0, 2, 0)
             time.sleep(0.5)
-            dialogs.append(not user32.FindWindowW(None, "Freefall MCP: confirm a step"))
-            return
+            dialogs.append(front.value == TITLE)
+            if key == "N":
+                return
+            time.sleep(0.5)  # allowing one step may lead to a question about the next
+            continue
         time.sleep(0.1)
-    dialogs.append(False)
 
 
 def main():
@@ -93,11 +97,12 @@ def main():
 
     # Deleting asks in our dialog, and the answer reaches Freefall.
     for key, allowed in (("N", False), ("Y", True)):
-        script[:] = ["click 150 170\npress shift+delete\n"]
+        script[:] = ["press shift+delete\n"]
         threading.Thread(target=press_in_dialog, args=(key,), daemon=True).start()
         out = tools.run("run_task", {"text": f"use shift delete, answer {key}", "mode": "drive"})[0].text
         print(f"--- delete, answer {key}\n" + out, flush=True)
-        assert dialogs.pop() and ("DENIED" not in out) == allowed
+        assert dialogs and all(dialogs) and ("DENIED" not in out) == allowed
+        dialogs.clear()
 
     # Stopping lets go of a held key.
     script[:] = ["hold shift\nwait 10000\nwait 10000\n"]

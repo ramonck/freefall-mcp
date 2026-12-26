@@ -13,6 +13,7 @@ import time
 from . import ToolError
 from .config import Config, private_dir
 from .text import hidden_char
+from .windows import bring_to_front
 
 MAX_CHARS = 2000
 MAX_LINES = 30
@@ -44,6 +45,7 @@ def show_dialog(kind: str, title: str, message: str, timeout: int) -> bool | Non
         # Yes/No, default No, topmost.
         flags = 0x00040000 | 0x00010000 | 0x100 | 0x20 | 4
         user32 = ctypes.WinDLL("user32", use_last_error=True)
+        bring_to_front(title)
         answer = user32.MessageBoxTimeoutW(None, message, title, flags, 0, timeout * 1000)
         return None if answer == 32000 else answer == 6
     if kind == "osascript":
