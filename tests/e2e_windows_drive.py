@@ -71,7 +71,7 @@ def main():
                       FREEFALL_COORDINATE_SPACE="pixels", FREEFALL_STT="off",
                       FREEFALL_OPENAI_COMPATIBLE_BASE_URL=f"http://127.0.0.1:{server.server_address[1]}/v1")
 
-        from freefall_mcp.server import Tools
+    from freefall_mcp.server import Tools
 
     tools = Tools()
 
