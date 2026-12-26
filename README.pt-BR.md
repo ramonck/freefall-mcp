@@ -95,4 +95,30 @@ freefall-mcp allow-folder CAMINHO
 freefall-mcp allow "git status"
 ```
 
+## No chat do app Llama (Windows)
+
+Você pode usar as ferramentas no chat que já tem no [app Llama](https://llama.app), em `127.0.0.1:9931`, sem abrir o segundo chat na porta 9932:
+
+1. Rode `freefall-mcp chat` uma vez. Ele cria o `mcp.json` na pasta `.freefall-mcp` da sua pasta de usuário. Depois você pode fechar esse chat.
+2. Na mesma pasta, crie o arquivo `llama-ui.json`, que ativa o MCP na página do chat:
+
+   ```json
+   {"enableMcp": true}
+   ```
+
+3. No app Llama, abra Settings > Llama > Custom Serve Arguments, coloque isto em uma única linha, com o seu nome de usuário, e salve:
+
+   ```text
+   --mcp-servers-config C:\Users\VOCE\.freefall-mcp\mcp.json --ui-config-file C:\Users\VOCE\.freefall-mcp\llama-ui.json
+   ```
+
+   O app reinicia o servidor e mantém a configuração.
+4. Abra `http://127.0.0.1:9931` e peça: "Use the freefall_status tool to check my computer status." A página pergunta antes de usar a ferramenta.
+
+Para verificar sem o chat, abra `http://127.0.0.1:9931/tools`: a página lista as ferramentas `freefall_`. Para desfazer, limpe o campo Custom Serve Arguments e salve.
+
+- **Permissões:** as ferramentas podem rodar comandos e alterar arquivos, e o Freefall MCP em si só pergunta antes de apagar e pagar (veja [Segurança](#segurança)). Tenha cuidado ao escolher "sempre permitir" na página do chat e mantenha o servidor em `127.0.0.1`.
+- **`has no argument 'conversation_id'`:** o Llama Chat adiciona esse valor a cada chamada, e versões antigas do Freefall MCP o recusavam. Rode `freefall-mcp update` e reinicie o app Llama.
+- **Depois de atualizar,** reinicie o app Llama, porque um servidor em execução continua com a versão antiga.
+
 A lista de ferramentas, as diferenças entre os sistemas e as configurações estão no [README em inglês](README.md).

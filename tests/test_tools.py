@@ -223,6 +223,12 @@ def test_near_miss_arguments_are_accepted(run, home):
     fails(run, "no tool", "launch_missiles")
 
 
+def test_conversation_id_from_llama_chat_is_ignored(run, home):
+    (home / "a.txt").write_text("hello")
+    assert "system:" in run("status", conversation_id="c1")
+    assert "hello" in run("read", path="a.txt", conversation_id="c1")
+
+
 @pytest.mark.parametrize("url", ["file:///etc/passwd", "http://localhost/x", "http://127.0.0.1/", "http://10.0.0.1/",
                                  "https://user:pw@example.com/", "https://example.com:8080/", "https://a b.com",
                                  "http://[::1]/", "http://router.lan/", "http://example.com:99999/"])

@@ -152,6 +152,32 @@ freefall-mcp chat
 
 It opens a chat on `127.0.0.1:9932` with these tools. The old `start_freefall_browser_chat.py` still works.
 
+### In the Llama app's own chat (Windows)
+
+You can also use the tools in the chat you already have in the [Llama app](https://llama.app), on `127.0.0.1:9931`, without the second chat on 9932:
+
+1. Run `freefall-mcp chat` once. It creates `mcp.json` in the `.freefall-mcp` folder of your home folder. You can close that chat afterwards.
+2. In the same folder, create `llama-ui.json`, which turns MCP on in the chat page:
+
+   ```json
+   {"enableMcp": true}
+   ```
+
+3. In the Llama app, open Settings > Llama > Custom Serve Arguments, enter this on one line with your user name, and save:
+
+   ```text
+   --mcp-servers-config C:\Users\YOU\.freefall-mcp\mcp.json --ui-config-file C:\Users\YOU\.freefall-mcp\llama-ui.json
+   ```
+
+   The app restarts its server and keeps the setting.
+4. Open `http://127.0.0.1:9931` and ask: "Use the freefall_status tool to check my computer status." The page asks before it uses the tool.
+
+To check without the chat, open `http://127.0.0.1:9931/tools`: it lists the `freefall_` tools. To undo, clear Custom Serve Arguments and save.
+
+- **Permissions:** the tools can run commands and change files, and Freefall MCP itself asks only before deleting and paying (see [Safety](#safety)). Choose "always allow" in the chat page with care, and keep the server on `127.0.0.1`.
+- **`has no argument 'conversation_id'`:** Llama Chat adds this value to every tool call, and older versions of Freefall MCP refused it. Run `freefall-mcp update`, then restart the Llama app.
+- **After an update,** restart the Llama app, because a running server keeps the old version.
+
 ## Development
 
 ```bash
