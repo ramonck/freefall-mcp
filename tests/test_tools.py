@@ -247,12 +247,12 @@ def test_tool_list_stays_small():
 # Settings and setup --------------------------------------------------------------
 
 
-def test_broken_settings_fall_back_to_strict_defaults(home):
+def test_broken_settings_ask_about_everything(home):
     folder = config.private_dir()
-    for bad in ("{", '{"auto_approve": ["everything"]}', '{"auto_aprove": []}', '{"roots": "/"}', "[]"):
+    for bad in ("{", '{"ask": ["everything"]}', '{"aks": []}', '{"roots": "/"}', "[]"):
         (folder / "config.json").write_text(bad)
         loaded = config.load()
-        assert loaded.problem and loaded.auto_approve == [] and loaded.roots == ["~"]
+        assert loaded.problem and set(loaded.ask) == set(config.CATEGORIES) and loaded.roots == ["~"]
 
 
 def test_setup_keeps_other_servers(tmp_path):
@@ -272,3 +272,16 @@ def test_checksum_lookup():
     assert cli.checksum_for(line, "Freefall-windows-x64.msi") == "ab" * 32
     with pytest.raises(SystemExit):
         cli.checksum_for(line, "windows-x64.msi")
+
+
+def test_after_kill_runs_only_when_a_job_is_ended_by_force(tmp_path):
+    from freefall_mcp.jobs import Jobs
+
+    jobs, killed = Jobs(), []
+    command = [sys.executable, "-c", "import time; time.sleep(30)"]
+    jobs.start(command, tmp_path, dict(os.environ), 30, after_kill=lambda: killed.append("forced")).stop()
+    assert killed == ["forced"]
+    ends_itself = lambda process: (process.terminate(), process.wait())
+    jobs.start(command, tmp_path, dict(os.environ), 30, before_stop=ends_itself,
+               after_kill=lambda: killed.append("again")).stop()
+    assert killed == ["forced"]

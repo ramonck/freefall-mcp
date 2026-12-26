@@ -36,6 +36,7 @@ def home(tmp_path, monkeypatch):
 @pytest.fixture
 def tools(home, person):
     cfg = config.load()
+    cfg.ask = list(config.CATEGORIES)
     made = Tools(cfg, Approver(cfg, person.show, lambda: "test"))
     yield made
     made.close()

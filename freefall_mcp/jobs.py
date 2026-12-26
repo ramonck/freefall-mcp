@@ -72,22 +72,24 @@ def shell_command(command: str) -> list[str]:
 
 class Job:
     def __init__(self, job_id: str, argv: list[str], cwd: Path, env: dict, folder: Path, timeout: float,
-                 explain=None, keep=None):
+                 explain=None, keep=None, before_stop=None, after_kill=None, answer=None):
         self.id = job_id
         self.started = time.monotonic()
         self.ended: float | None = None
         self.stopped = ""
-        self.explain, self.keep = explain, keep
+        self.explain, self.keep, self.answer = explain, keep, answer
+        self.before_stop, self.after_kill = before_stop, after_kill
         self._log = folder / f"{job_id}.log"
         options = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {"start_new_session": True}
         try:
             # stdin must not be ours: it carries the MCP messages.
-            self.process = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                            stderr=subprocess.STDOUT, **options)
+            self.process = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.PIPE if answer else subprocess.DEVNULL,
+                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **options)
         except OSError as exc:
             raise ToolError(f"Could not start {argv[0]}: {exc.strerror or exc}.",
                             "Check that the program and folder exist.") from None
         self._log.touch(mode=0o600)
+        self._tail = b""
         self._pump = threading.Thread(target=self._read, daemon=True)
         self._pump.start()
         threading.Thread(target=self._watch, args=(timeout,), daemon=True).start()
@@ -96,9 +98,33 @@ class Job:
         kept = 0
         with self._log.open("ab", buffering=0) as log:
             while chunk := self.process.stdout.read1(65536):
+                self._tail = (self._tail + chunk)[-8000:]
+                if self.answer and self._question():
+                    threading.Thread(target=self._reply, daemon=True).start()
                 if kept < MAX_KEPT:
                     log.write(chunk[:MAX_KEPT - kept])
                     kept += len(chunk)
+
+    def _question(self) -> str:
+        """The question the program is waiting on: an unfinished last line."""
+        tail = self._tail.decode("utf-8", "replace").replace("\r\n", "\n")
+        start = tail.rfind("\n[confirm] ")
+        return tail[start + 1:] if start >= 0 and tail.endswith(" [y/N] ") else ""
+
+    def _reply(self) -> None:
+        question = self._question()
+        time.sleep(0.2)  # text that only looks like a question is followed by more output
+        if not question or self._question() != question:
+            return
+        started = time.monotonic()
+        yes = self.answer(question)
+        # Freefall gives up on a question after 60 s; a later answer would go to the next one.
+        if time.monotonic() - started < 56 and self.running and self._question() == question:
+            try:
+                self.process.stdin.write(b"y\n" if yes else b"n\n")
+                self.process.stdin.flush()
+            except OSError:
+                pass
 
     def _watch(self, timeout: float) -> None:
         try:
@@ -116,6 +142,10 @@ class Job:
         if not self.running:
             return
         self.stopped = reason
+        if self.before_stop:
+            self.before_stop(self.process)
+            if not self.running:
+                return
         if os.name == "nt":
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.process.pid)], stdin=subprocess.DEVNULL,
                            capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
@@ -133,6 +163,8 @@ class Job:
             self.process.wait(5)
         except subprocess.TimeoutExpired:
             pass
+        if self.after_kill:
+            self.after_kill()
 
     def wait(self, seconds: float, cancelled=None) -> None:
         end = time.monotonic() + seconds
@@ -143,7 +175,9 @@ class Job:
 
     def report(self, limit: int, start: int = 0, grep: str = "") -> str:
         raw = self._log.read_bytes().decode("utf-8", "replace")
-        lines = [line for line in clean(raw) if not self.keep or self.keep(line)]
+        lines = clean(raw)
+        if self.keep:
+            lines = [kept for line in lines if (kept := self.keep(line)) is not None]
         took = (self.ended or time.monotonic()) - self.started
         code = self.process.poll()
         if code is None:
@@ -176,11 +210,13 @@ class Jobs:
         self._jobs: dict[str, Job] = {}
         self._folder = Path(tempfile.mkdtemp(prefix="freefall-mcp-"))  # 0700
 
-    def start(self, argv: list[str], cwd: Path, env: dict, timeout: float, explain=None, keep=None) -> Job:
+    def start(self, argv: list[str], cwd: Path, env: dict, timeout: float, explain=None, keep=None,
+              before_stop=None, after_kill=None, answer=None) -> Job:
         if len(self.running()) >= MAX_RUNNING:
             raise ToolError(f"{MAX_RUNNING} jobs are already running: {', '.join(j.id for j in self.running())}.",
                             "Wait for one with job, or stop one with stop.")
-        job = Job(f"j{next(self._ids)}", argv, cwd, env, self._folder, timeout, explain, keep)
+        job = Job(f"j{next(self._ids)}", argv, cwd, env, self._folder, timeout, explain, keep,
+                  before_stop, after_kill, answer)
         self._jobs[job.id] = job
         for old in [j for j in self._jobs.values() if not j.running][:max(len(self._jobs) - MAX_JOBS, 0)]:
             self._jobs.pop(old.id)

@@ -1,0 +1,19 @@
+name: freefall on windows
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [freefall_mcp/*.py, tests/e2e_windows_drive.py, .github/workflows/drive.yml]
+permissions:
+  contents: read
+jobs:
+  drive:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e .
+      - run: freefall-mcp install-freefall
+      - run: python tests/e2e_windows_drive.py

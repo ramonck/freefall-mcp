@@ -1,6 +1,6 @@
 """Safe, token-efficient MCP access to this computer and to Freefall."""
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 
 class ToolError(Exception):

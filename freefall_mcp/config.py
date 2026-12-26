@@ -5,7 +5,8 @@ import os
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 
-CATEGORIES = ("read", "screen", "write", "command", "open", "task", "act")
+ASK_DEFAULT = ("delete", "pay")
+CATEGORIES = (*ASK_DEFAULT, "read", "screen", "write", "command", "open", "task", "act")
 
 
 def home_dir() -> Path:
@@ -26,7 +27,7 @@ def private_dir() -> Path:
 class Config:
     roots: list[str] = field(default_factory=lambda: ["~"])
     allow_commands: list[str] = field(default_factory=list)
-    auto_approve: list[str] = field(default_factory=list)
+    ask: list[str] = field(default_factory=lambda: list(ASK_DEFAULT))
     pass_env: list[str] = field(default_factory=list)
     approval_timeout: int = 90
     max_output: int = 4000
@@ -39,8 +40,12 @@ class Config:
         return [Path(os.path.realpath(os.path.expanduser(r))) for r in self.roots]
 
 
+def _strict(path: Path, exc: Exception) -> Config:
+    return Config(ask=list(CATEGORIES), problem=f"{path} was ignored ({exc}); every action asks until it is fixed.")
+
+
 def load() -> Config:
-    """Read the settings. A broken file gives the strict defaults plus `problem`."""
+    """Read the settings. A broken file asks about everything and sets `problem`."""
     path = home_dir() / "config.json"
     config = Config()
     try:
@@ -48,11 +53,11 @@ def load() -> Config:
     except FileNotFoundError:
         return config
     except (OSError, ValueError) as exc:
-        config.problem = f"{path} was ignored ({exc}); strict defaults are in use."
-        return config
+        return _strict(path, exc)
     try:
         if not isinstance(data, dict):
             raise ValueError("expected a JSON object")
+        data.pop("auto_approve", None)  # version 1.0.0; `ask` replaced it
         known = {f.name: f for f in fields(Config) if f.name != "problem"}
         for key, value in data.items():
             if key not in known:
@@ -62,11 +67,10 @@ def load() -> Config:
                 raise ValueError(f"{key} must be a {type(default).__name__}")
             if isinstance(value, list) and not all(isinstance(v, str) for v in value):
                 raise ValueError(f"{key} must be a list of strings")
-        if bad := set(data.get("auto_approve", [])) - set(CATEGORIES):
-            raise ValueError(f"auto_approve has {sorted(bad)}; valid: {', '.join(CATEGORIES)}")
+        if bad := set(data.get("ask", [])) - set(CATEGORIES):
+            raise ValueError(f"ask has {sorted(bad)}; valid: {', '.join(CATEGORIES)}")
     except ValueError as exc:
-        config.problem = f"{path} was ignored ({exc}); strict defaults are in use."
-        return config
+        return _strict(path, exc)
     for key, value in data.items():
         setattr(config, key, value)
     config.approval_timeout = min(max(config.approval_timeout, 10), 600)

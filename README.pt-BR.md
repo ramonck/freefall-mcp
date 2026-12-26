@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Permite que um chat de IA use o seu computador e o [Freefall](https://github.com/walidboulanouar/freefall), o agente de tela, no **Windows, macOS e Linux**. Você aprova cada ação em uma janela na sua própria tela.
+Permite que um chat de IA use o seu computador e o [Freefall](https://github.com/walidboulanouar/freefall), o agente de tela, no **Windows, macOS e Linux**. Ele só pede sua aprovação antes de apagar ou pagar.
 
 ## Instalar
 
@@ -18,7 +18,7 @@ irm https://raw.githubusercontent.com/ramonck/freefall-mcp/main/install.ps1 | ie
 curl -fsSL https://raw.githubusercontent.com/ramonck/freefall-mcp/main/install.sh | sh
 ```
 
-O instalador adiciona o [uv](https://docs.astral.sh/uv/), se você ainda não tiver, e depois o comando `freefall-mcp`. Não precisa de administrador. No Linux, instale também o `zenity` (ou `kdialog`), usado nas janelas de aprovação.
+O instalador adiciona o [uv](https://docs.astral.sh/uv/), se você ainda não tiver, e depois o comando `freefall-mcp`. Não precisa de administrador. No Linux, instale também o `zenity` (ou `kdialog`), usado nas janelas que confirmam apagar e pagar.
 
 Depois, abra um novo terminal e conecte o seu app de chat:
 
@@ -82,12 +82,13 @@ O uv continua instalado, porque outros programas podem usá-lo.
 
 ## Segurança
 
-- Cada comando, alteração de arquivo, app, página e tarefa mostra uma janela com o que vai acontecer. "Negar" é o padrão, e ficar sem resposta também significa não.
-- Ler arquivos e ver a tela pedem permissão uma vez por conexão do chat.
-- Chaves SSH, arquivos `.env`, perfis de navegador e gerenciadores de senhas ficam bloqueados para leitura, busca e escrita.
-- Um comando aprovado tem todos os direitos do seu usuário, inclusive ler arquivos bloqueados nas outras ferramentas. Leia a janela antes de permitir.
+- Só apagar e pagar pedem aprovação, em uma janela na sua tela. "Não" é o padrão, e ficar sem resposta também significa não. Todo o resto roda sem perguntar, inclusive comandos, alterações de arquivos e envio de mensagens.
+- Essa verificação tem limites: ela lê o comando, os scripts de shell que ele executa e os scripts que a IA escreveu. Um programa que apaga arquivos por conta própria não pergunta.
+- Chaves SSH, arquivos `.env` e perfis de navegador ficam bloqueados nas ferramentas de arquivo, mas um comando ainda pode ler qualquer arquivo que você possa ler.
+- No Windows, o modo `drive` usa seu mouse e teclado reais em qualquer app. Aperte Esc duas vezes para parar.
+- Para ser perguntado também em outras ações, use a opção `ask` descrita no README em inglês.
 
-Para liberar uma pasta ou um comando exato:
+Para liberar uma pasta, ou um comando exato que nunca deve perguntar:
 
 ```bash
 freefall-mcp allow-folder CAMINHO

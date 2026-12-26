@@ -1,4 +1,4 @@
-"""Ask the person at the computer before anything that acts or shares data."""
+"""Ask the person at the computer. By default only deleting and paying ask (`ask` in the settings)."""
 
 import ctypes
 import html
@@ -13,6 +13,7 @@ import time
 from . import ToolError
 from .config import Config, private_dir
 from .text import hidden_char
+from .windows import bring_to_front
 
 MAX_CHARS = 2000
 MAX_LINES = 30
@@ -44,6 +45,7 @@ def show_dialog(kind: str, title: str, message: str, timeout: int) -> bool | Non
         # Yes/No, default No, topmost.
         flags = 0x00040000 | 0x00010000 | 0x100 | 0x20 | 4
         user32 = ctypes.WinDLL("user32", use_last_error=True)
+        bring_to_front(title)
         answer = user32.MessageBoxTimeoutW(None, message, title, flags, 0, timeout * 1000)
         return None if answer == 32000 else answer == 6
     if kind == "osascript":
@@ -75,17 +77,18 @@ class Approver:
         self._granted: set[tuple[str, str]] = set()
         self._denied: dict[tuple[str, str], float] = {}
 
-    def require(self, category: str, title: str, message: str, *, scope: str = "", elicit=None, cancelled=None):
-        """Return when the user allows this; raise ToolError otherwise."""
+    def require(self, category: str, title: str, message: str, *, scope: str = "", elicit=None, cancelled=None,
+                timeout: int = 0):
+        """Return when no question is needed or the user allows this; raise ToolError otherwise."""
+        if category not in self.config.ask:
+            self._audit(category, message, "not asked")
+            return
         if bad := hidden_char(message):
             raise ToolError(f"The request contains an invisible character ({bad}).", "Send plain visible text.")
         if len(message) > MAX_CHARS or message.count("\n") >= MAX_LINES:
             raise ToolError("The request is too long for the user to review.",
                             f"Stay under {MAX_CHARS - 200} characters and {MAX_LINES - 5} lines; split it, "
                             "or put a long script in a file with write and run the file.")
-        if category in self.config.auto_approve:
-            self._audit(category, message, "auto")
-            return
         key = (category, scope if category in SESSION_CATEGORIES else message)
         with self._lock:
             if cancelled and cancelled():
@@ -94,7 +97,7 @@ class Approver:
                 return
             if time.monotonic() - self._denied.get(key, -DENY_MEMORY_S) < DENY_MEMORY_S:
                 raise ToolError("The user already declined this.", "Do not retry. Ask the user what they prefer.")
-            answer = self._ask(title, message, elicit)
+            answer = self._ask(title, message, elicit, timeout or self.config.approval_timeout)
             if cancelled and cancelled():
                 raise ToolError("The request was cancelled.")
             self._audit(category, message, {True: "allowed", False: "denied", None: "no answer"}[answer])
@@ -108,15 +111,15 @@ class Approver:
             self._denied[key] = time.monotonic()
         raise ToolError("The user declined. Nothing was done.", "Do not retry. Ask the user what they prefer.")
 
-    def _ask(self, title: str, message: str, elicit) -> bool | None:
+    def _ask(self, title: str, message: str, elicit, timeout: int) -> bool | None:
         kind = self._kind()
         if kind:
             try:
-                return self._show(kind, title, message, self.config.approval_timeout)
+                return self._show(kind, title, message, timeout)
             except (OSError, AttributeError):
                 pass  # the dialog program is broken: ask through the chat client
         if elicit:
-            return elicit(f"{title}\n\n{message}", self.config.approval_timeout)
+            return elicit(f"{title}\n\n{message}", timeout)
         raise ToolError("There is no way to ask the user for approval here, so nothing was done.",
                         "Ask the user to install zenity (Linux), or to run `freefall-mcp allow \"COMMAND\"` "
                         "in a terminal for a command they trust.")

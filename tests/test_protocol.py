@@ -25,7 +25,7 @@ def talk(home, steps, elicit=None):
 
 def test_tools_over_stdio(home):
     (home / ".freefall-mcp").mkdir()
-    (home / ".freefall-mcp" / "config.json").write_text(json.dumps({"auto_approve": ["command"]}))
+    (home / ".freefall-mcp" / "config.json").write_text(json.dumps({"max_output": 1000}))
 
     async def steps(session):
         names = [t.name for t in (await session.list_tools()).tools]
@@ -49,10 +49,10 @@ def test_approval_in_the_chat_when_there_is_no_dialog(home, monkeypatch):
         return types.ElicitResult(action="accept" if len(asked) == 1 else "decline", content={})
 
     async def steps(session):
-        return (await session.call_tool("run_command", {"command": "echo one"}),
-                await session.call_tool("run_command", {"command": "echo two"}))
+        return (await session.call_tool("run_command", {"command": "rm -f one; echo one"}),
+                await session.call_tool("run_command", {"command": "rm -f two"}))
 
     first, second = talk(home, steps, elicit)
     assert first.content[0].text == "one"
     assert second.isError and "declined" in second.content[0].text
-    assert "echo one" in asked[0]
+    assert "rm -f one" in asked[0]

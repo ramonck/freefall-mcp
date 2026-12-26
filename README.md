@@ -2,7 +2,7 @@
 
 [Português](README.pt-BR.md)
 
-Lets an AI chat use your computer, and [Freefall](https://github.com/walidboulanouar/freefall), the screen agent, on **Windows, macOS and Linux**. You approve what it does in a dialog on your own screen.
+Lets an AI chat use your computer, and [Freefall](https://github.com/walidboulanouar/freefall), the screen agent, on **Windows, macOS and Linux**. It asks you only before it deletes or pays.
 
 ## Install
 
@@ -18,7 +18,7 @@ irm https://raw.githubusercontent.com/ramonck/freefall-mcp/main/install.ps1 | ie
 curl -fsSL https://raw.githubusercontent.com/ramonck/freefall-mcp/main/install.sh | sh
 ```
 
-The installer adds [uv](https://docs.astral.sh/uv/) if you do not have it, then the `freefall-mcp` command. It needs no administrator rights. On Linux, also install `zenity` (or `kdialog`) for the approval dialogs.
+The installer adds [uv](https://docs.astral.sh/uv/) if you do not have it, then the `freefall-mcp` command. It needs no administrator rights. On Linux, also install `zenity` (or `kdialog`) for the dialogs that confirm deleting and paying.
 
 Then open a new terminal and connect your chat app:
 
@@ -100,19 +100,20 @@ What Freefall offers differs by system, because its Windows and Linux versions a
 |---|---|---|
 | `dry-run`, `guide` | yes | yes |
 | `background` | yes | yes, in one app (`app` is required) |
-| `drive` (real mouse) | yes, after you allow it in Freefall | no |
+| `drive` (real mouse, any app) | yes, after you allow it in Freefall | Windows: yes. Linux: no |
 | `screen` | any time | while a task runs |
 | `act` | any time | no; use `run_task` |
 
 ## Safety
 
-- **You decide.** Every command, file change, app, page and task shows a dialog with exactly what will happen. "Deny" is the default, and no answer means no. Reading files and seeing the screen ask once per chat connection.
-- **Secrets stay out.** SSH keys, `.env` files, browser profiles, password managers and similar files are blocked for `read`, `find` and `write`. Commands do not receive environment variables that look like tokens or passwords.
-- **Limited folders.** `read`, `find` and `write` work in your home folder, including through links. Add one with `freefall-mcp allow-folder PATH`.
-- **Freefall keeps its own safety.** Its confirmations and Esc twice still apply.
-- **Local record.** Every decision is written to `~/.freefall-mcp/audit.jsonl`. Nothing is sent anywhere by this program.
+- **Deleting and paying ask first.** A dialog on your screen shows the command or step. "No" is the default, and no answer means no. Everything else runs without a question, including commands, file changes, sending messages and seeing the screen.
+- **The check has limits.** It reads the command, the shell scripts it runs and scripts the AI wrote. It cannot see inside other programs, so a program that deletes files by itself does not ask. Commands that hide what they run always ask.
+- **On the screen,** Freefall decides which steps are risky and Freefall MCP passes deletions, payments and steps it cannot identify to you. In the Mac app, Freefall shows its own confirmations, which you set there. In `background` mode on Windows and Linux, Freefall refuses risky steps instead of asking.
+- **Secrets stay out of the file tools.** SSH keys, `.env` files, browser profiles and similar files are blocked for `read`, `find` and `write`, which work in your home folder. Commands do not receive environment variables that look like tokens. A command can still read any file you can.
+- **Drive mode on Windows** uses your real mouse and keyboard and sees the whole screen. It does not start while a password manager window is open. Press Esc twice to stop.
+- **Local record.** Every action is written to `~/.freefall-mcp/audit.jsonl`. Nothing is sent anywhere by this program.
 
-An approved command runs with your user's full rights, so it can do anything you can, including reading files that `read` blocks. Read the dialog before you allow it. What the tools return goes to the AI model of your chat.
+What the tools return goes to the AI model of your chat. A web page or file can contain text that tries to trick the AI, so connect only chats and models you trust, and use the `ask` setting for more control.
 
 ### Settings
 
@@ -122,15 +123,15 @@ An approved command runs with your user's full rights, so it can do anything you
 {
   "roots": ["~", "D:/Work"],
   "allow_commands": ["git status"],
-  "auto_approve": ["read"],
+  "ask": ["delete", "pay", "command"],
   "pass_env": ["GH_TOKEN"],
   "approval_timeout": 90,
   "max_output": 4000
 }
 ```
 
-- `allow_commands`: exact commands that run without asking, in any allowed folder. `freefall-mcp allow "git status"` adds one.
-- `auto_approve`: kinds that never ask: `read`, `screen`, `write`, `command`, `open`, `task`, `act`. Adding `command` lets the AI run anything without asking.
+- `allow_commands`: exact commands that never ask, in any allowed folder, even if they delete. `freefall-mcp allow "git status"` adds one.
+- `ask`: what needs your approval. The default is `delete` and `pay`; you can add `command`, `write`, `open`, `task`, `act`, `read` and `screen`.
 - `freefall_path`, `freefall_port`: only for an unusual Freefall installation.
 
 ## How it saves tokens and time
