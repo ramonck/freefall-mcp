@@ -187,6 +187,19 @@ def allow(key: str, value: str) -> None:
         print("Already allowed.")
 
 
+def drive(on: bool) -> None:
+    if on:
+        if sys.platform != "win32":
+            raise SystemExit("This setting is only for Windows. On a Mac, allow Drive mode in Freefall's settings; "
+                             "Freefall has no Drive mode on Linux yet.")
+        print("Drive mode lets an approved task use your real mouse and keyboard in every app, and see your whole screen.\n"
+              "Each task still asks first. Password manager windows are NOT hidden from it. Esc twice stops it.")
+        if input("Type yes to turn it on: ").strip().lower() != "yes":
+            raise SystemExit("Drive mode stays off.")
+    settings.save({"windows_drive": on})
+    print(f"Drive mode is {'on' if on else 'off'}. Restart your chat app to use the change.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="freefall-mcp", description="Safe MCP access to your computer and Freefall.")
     parser.add_argument("--version", action="version", version=__version__)
@@ -198,6 +211,8 @@ def main() -> None:
     commands.add_parser("install-freefall", help="install or update the Freefall app")
     commands.add_parser("allow", help="always run one exact command without asking").add_argument("text")
     commands.add_parser("allow-folder", help="let the AI use another folder").add_argument("path")
+    commands.add_parser("allow-drive", help="Windows: let approved tasks use the real mouse in every app").add_argument(
+        "--off", action="store_true", help="turn it off again")
     commands.add_parser("chat", help="open a local llama.cpp chat").add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
     if args.command == "serve" or (not args.command and not sys.stdin.isatty()):
@@ -218,6 +233,8 @@ def main() -> None:
         if not folder.is_dir():
             raise SystemExit(f"{folder} is not a folder.")
         allow("roots", str(folder))
+    elif args.command == "allow-drive":
+        drive(not args.off)
     elif args.command == "chat":
         from .chat import start
         start(server_command(), browser=not args.no_browser)

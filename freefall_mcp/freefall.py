@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import ToolError
+from . import ToolError, windows
 from .config import Config
 
 MODES = ("dry-run", "guide", "background", "drive")
@@ -178,8 +178,8 @@ class Freefall:
     def client_command(self, text: str, mode: str, app: str, seconds: int) -> list[str]:
         """The command that runs one task without the app (Windows and Linux)."""
         if mode == "drive":
-            raise ToolError("Freefall offers Drive mode only in its Mac app.",
-                            "Use mode=background with app set to the program's name.")
+            raise ToolError("Freefall has no Drive mode on Linux yet.",
+                            "Use mode=background with app set to the program's name, one task per app.")
         if mode == "background" and not app:
             raise ToolError("Background mode works in one app at a time.",
                             "Set app to the program's name, such as notepad, or use mode=dry-run.")
@@ -194,6 +194,26 @@ class Freefall:
             command += ["--private", app]
         # --yes: the user accepted the same disclosure in our dialog.
         return [*command, "--text", text, "--seconds", str(seconds), "--yes"]
+
+    def drive_command(self, text: str) -> list[str]:
+        """Windows: Freefall's own `run --live`, which uses the real mouse and keyboard in every app."""
+        if not self.config.windows_drive:
+            raise ToolError("Drive mode is off.",
+                            "Only the user can turn it on: `freefall-mcp allow-drive` in a terminal, then restart the "
+                            "chat app. Or use mode=background with app, one task per app.")
+        python = self.need().parent.parent / "brain" / "python" / "python.exe"
+        if not python.is_file():
+            raise ToolError("This Freefall installation has no live mode.", INSTALL)
+        if titles := windows.password_managers():
+            raise ToolError(f"A password manager window is open ({', '.join(titles)}), and Drive mode would see it.",
+                            "Ask the user to close that window, then retry.")
+        return [str(python), "-I", "-B", "-m", "freefall.cli", "run", "--live", "--yes-live", "--quiet",
+                "--max-turns", "25", f"--text={text}"]
+
+    @staticmethod
+    def drive_env() -> dict:
+        # With no terminal, Freefall reads every confirmation as "no": keep them on.
+        return {**os.environ, "FREEFALL_CONFIRMATIONS": "true", "PYTHONUTF8": "1", "PYTHONUNBUFFERED": "1"}
 
     @staticmethod
     def model() -> str:

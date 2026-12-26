@@ -91,7 +91,7 @@ def test_client_command(tools, monkeypatch, home):
     assert command[-6:] == ["notepad", "--text", "do it", "--seconds", "60", "--yes"]
     with pytest.raises(ToolError, match="one app"):
         tools.freefall.client_command("x", "background", "", 60)
-    with pytest.raises(ToolError, match="Mac app"):
+    with pytest.raises(ToolError, match="no Drive mode on Linux"):
         tools.freefall.client_command("x", "drive", "", 60)
 
 
@@ -111,3 +111,18 @@ def test_client_errors_are_explained():
 def test_routine_client_lines_are_left_out():
     assert not tidy("session s_76d099 with freefall/0.2")
     assert tidy("c_000000000001 ok=true") and tidy("error: task stopped")
+
+
+def test_drive_on_windows_needs_the_users_switch(tools, tmp_path, monkeypatch):
+    python = tmp_path / "Freefall" / "brain" / "python" / "python.exe"
+    python.parent.mkdir(parents=True)
+    python.touch()
+    monkeypatch.setattr(tools.freefall, "find", lambda: tmp_path / "Freefall" / "bin" / "freefall-windows.exe")
+    with pytest.raises(ToolError, match="allow-drive"):
+        tools.freefall.drive_command("x")
+    tools.config.windows_drive = True
+    command = tools.freefall.drive_command("--no-confirm")
+    assert command[0] == str(python) and command[-1] == "--text=--no-confirm" and "--no-confirm" not in command
+    monkeypatch.setattr("freefall_mcp.windows.password_managers", lambda: ["KeePass"])
+    with pytest.raises(ToolError, match="KeePass"):
+        tools.freefall.drive_command("x")

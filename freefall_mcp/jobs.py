@@ -72,12 +72,12 @@ def shell_command(command: str) -> list[str]:
 
 class Job:
     def __init__(self, job_id: str, argv: list[str], cwd: Path, env: dict, folder: Path, timeout: float,
-                 explain=None, keep=None):
+                 explain=None, keep=None, before_stop=None):
         self.id = job_id
         self.started = time.monotonic()
         self.ended: float | None = None
         self.stopped = ""
-        self.explain, self.keep = explain, keep
+        self.explain, self.keep, self.before_stop = explain, keep, before_stop
         self._log = folder / f"{job_id}.log"
         options = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {"start_new_session": True}
         try:
@@ -116,6 +116,10 @@ class Job:
         if not self.running:
             return
         self.stopped = reason
+        if self.before_stop:
+            self.before_stop(self.process)
+            if not self.running:
+                return
         if os.name == "nt":
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.process.pid)], stdin=subprocess.DEVNULL,
                            capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
@@ -176,11 +180,12 @@ class Jobs:
         self._jobs: dict[str, Job] = {}
         self._folder = Path(tempfile.mkdtemp(prefix="freefall-mcp-"))  # 0700
 
-    def start(self, argv: list[str], cwd: Path, env: dict, timeout: float, explain=None, keep=None) -> Job:
+    def start(self, argv: list[str], cwd: Path, env: dict, timeout: float, explain=None, keep=None,
+              before_stop=None) -> Job:
         if len(self.running()) >= MAX_RUNNING:
             raise ToolError(f"{MAX_RUNNING} jobs are already running: {', '.join(j.id for j in self.running())}.",
                             "Wait for one with job, or stop one with stop.")
-        job = Job(f"j{next(self._ids)}", argv, cwd, env, self._folder, timeout, explain, keep)
+        job = Job(f"j{next(self._ids)}", argv, cwd, env, self._folder, timeout, explain, keep, before_stop)
         self._jobs[job.id] = job
         for old in [j for j in self._jobs.values() if not j.running][:max(len(self._jobs) - MAX_JOBS, 0)]:
             self._jobs.pop(old.id)

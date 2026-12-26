@@ -23,6 +23,7 @@ from .jobs import Jobs, safe_env, shell_command, shell_name
 from .opener import RUNS, open_app, open_path, validate_url
 from .paths import resolve
 from .text import visible
+from .windows import press_escape_twice
 
 INSTRUCTIONS = (
     "Use this computer and Freefall, its screen agent. Prefer find, read and run_command; use run_task only for "
@@ -67,7 +68,7 @@ TOOLS = {
              ["target"], False),
     "run_task": (
         "Give Freefall a task on the screen in plain words. dry-run plans, guide explains, background acts in `app`, "
-        "drive uses the real mouse (Mac app).",
+        "drive uses the real mouse in any app (not on Linux).",
         {"text": S, "mode": _enum(*MODES), "app": _d(S, "program name, e.g. notepad"), "seconds": I}, ["text"], False),
     "screen": ("Freefall's picture of the screen. With `ask`, answers a question instead of sending the image.",
                {"ask": S, "options": _list("possible answers; default yes/no")}, [], True),
@@ -327,6 +328,8 @@ class Tools:
         if app and not APP_NAME.fullmatch(app):
             raise ToolError("app must be a program name without its path.", "Example: notepad.")
         seconds = min(max(seconds, 10), 1800)
+        if mode == "drive" and sys.platform == "win32":
+            return self._drive(call, f"In {app}: {text}" if app else text, seconds)
         # An app session is used as it is; without one, Windows and Linux start a client per task.
         session = sys.platform == "darwin" or self.freefall.call("tasks") is not None
         command = [] if session else self.freefall.client_command(text, mode, app, seconds)
@@ -351,6 +354,18 @@ class Tools:
         if len(ids) > 1:
             return "Started " + ", ".join(f"t{i}" for i in ids) + ". Check each with job."
         return self._job(call, f"t{ids[0]}", 40)
+
+    def _drive(self, call: Call, text: str, seconds: int) -> str:
+        command = self.freefall.drive_command(text)
+        self._approve(call, "task", "let Freefall use your computer",
+                      f"Let Freefall do this with your REAL mouse and keyboard, in any app?\n\n{text}\n\n"
+                      f"It sees your whole screen. Pictures of it go to: {self.freefall.model()}\n"
+                      "Close password managers and private windows first.\n"
+                      "It will not send, delete, pay or sign in: you do those steps.\n"
+                      "Press Esc twice to stop. Do not use the mouse or keyboard meanwhile.")
+        job = self.jobs.start(command, Path.home(), self.freefall.drive_env(), seconds, explain, tidy, press_escape_twice)
+        job.wait(45, call.cancelled)
+        return job.report(self.config.max_output)
 
     def _screen(self, call: Call, ask: str = "", options: list[str] | None = None) -> str | list:
         self._approve(call, "screen", "see the screen",
